@@ -21,9 +21,10 @@ services:
         condition: service_healthy
     restart: "no"
     entrypoint: ["bash", "-lc"]
-    command: >
-      'mongosh --host mongo:27017 --quiet --eval "try { rs.status() } catch(e) { rs.initiate({_id: \"rs0\", members:[{_id:0,host: \"mongo:27017\"}]}) }";
-      until mongosh --host mongo:27017 --quiet --eval "db.hello().isWritablePrimary" | grep -q true; do sleep 2; done'
+    
+    command: |
+      mongosh --host mongo:27017 --quiet --eval 'try { rs.status() } catch(e) { rs.initiate({_id: "rs0", members:[{_id:0,host:"mongo:27017"}]}) }'
+      until mongosh --host mongo:27017 --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; do sleep 2; done
 
   backend:
     build: ./backend
