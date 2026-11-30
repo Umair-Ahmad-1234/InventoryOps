@@ -1,0 +1,14 @@
+import axios from 'axios';
+import { API_BASE_URL } from './config';
+const api = axios.create({ baseURL: API_BASE_URL });
+api.interceptors.request.use((config) => { const token = localStorage.getItem('inventoryops_token'); if (token) config.headers.Authorization = `Bearer ${token}`; return config; });
+export const login = (username, password) => api.post('/auth/login', { username, password });
+export const getMe = () => api.get('/auth/me');
+export const getSummary = () => api.get('/dashboard/summary');
+export const getInventoryReport = () => api.get('/reports/inventory');
+export const listRecords = (collection) => api.get(`/${collection}`);
+export const createRecord = (collection, payload) => api.post(`/${collection}`, payload);
+export const updateRecord = (collection, id, payload) => api.put(`/${collection}/${id}`, payload);
+export const deleteRecord = (collection, id) => api.delete(`/${collection}/${id}`);
+export const createTransfer = (payload) => api.post('/transfers', payload);
+export default api;
