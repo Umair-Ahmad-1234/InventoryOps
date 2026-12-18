@@ -21,11 +21,38 @@ services:
       mongo:
         condition: service_healthy
     restart: "no"
-    entrypoint: ["bash", "-lc"]
-    command: |
-      mongosh --host mongo:27017 --quiet --eval 'try { rs.status() } catch(e) { rs.initiate({_id: "rs0", members:[{_id:0,host:"mongo:27017"}]}) }'
-      until mongosh --host mongo:27017 --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; do sleep 2; done
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -e
+        echo "Waiting for MongoDB..."
+        until mongosh "mongodb://mongo:27017/?directConnection=true" --quiet --eval "db.adminCommand('ping').ok" 2>/dev/null | grep -q 1; do
+          sleep 2
+        done
 
+        echo "MongoDB is reachable. Initializing replica set..."
+        mongosh "mongodb://mongo:27017/?directConnection=true" --quiet --eval '
+          try {
+            rs.status();
+            print("Replica set already initialized");
+          } catch (e) {
+            const res = rs.initiate({
+              _id: "rs0",
+              members: [{ _id: 0, host: "mongo:27017" }]
+            });
+            if (!res || res.ok !== 1) {
+              throw new Error("Replica set initiate failed: " + JSON.stringify(res));
+            }
+            print("Replica set initialization requested");
+          }
+        '
+
+        echo "Waiting for MongoDB primary..."
+        until mongosh "mongodb://mongo:27017/?directConnection=true" --quiet --eval "db.hello().isWritablePrimary" 2>/dev/null | grep -q true; do
+          sleep 2
+        done
+
+        echo "MongoDB replica set is ready!"
 
   backend:
     build: ./backend
@@ -43,6 +70,8 @@ services:
     ports:
       - "${BACKEND_PORT}:8000"
     depends_on:
+      mongo:
+        condition: service_healthy
       mongo-init:
         condition: service_completed_successfully
     healthcheck:
