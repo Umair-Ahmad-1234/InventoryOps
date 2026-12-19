@@ -109,16 +109,23 @@ EOF
                     done
 
                     echo "Verifying replica set readiness and running pytest (zero skipped tests allowed)..."
-                    docker run --rm \
+                    docker run --rm -i \
                         --network "${CI_NETWORK}" \
                         -e MONGO_URI="mongodb://${CI_MONGO_ALIAS}:27017/${CI_TEST_DB}?replicaSet=rs0" \
                         -e MONGO_DB_NAME="${CI_TEST_DB}" \
                         "${BACKEND_TEST_IMAGE}" \
-                        bash -lc '
-                            set -euo pipefail
-                            python -c "import os, pymongo; h = pymongo.MongoClient(os.environ[\"MONGO_URI\"], serverSelectionTimeoutMS=5000).admin.command(\"hello\"); assert h.get(\"setName\") == \"rs0\" and h.get(\"isWritablePrimary\") is True, f\"Replica set not ready: {h}\"; print(\"Verified rs0 primary:\", h.get(\"setName\"))"
-                            pytest -v -rs
-                        '
+                        bash -s <<'EOF'
+set -euo pipefail
+python - <<'PY'
+import os
+import pymongo
+
+hello = pymongo.MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=5000).admin.command("hello")
+assert hello.get("setName") == "rs0" and hello.get("isWritablePrimary") is True, f"Replica set not ready: {hello}"
+print("Verified rs0 primary:", hello.get("setName"))
+PY
+pytest -v -rs
+EOF
                 '''
             }
         }
