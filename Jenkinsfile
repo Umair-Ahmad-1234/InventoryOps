@@ -80,38 +80,17 @@ EOF
                         --network "${CI_NETWORK}" \
                         --network-alias "${CI_MONGO_ALIAS}" \
                         mongo:7 \
-                        mongod --bind_ip_all --replSet rs0
+                        mongod --bind_ip_all
 
-                    echo "Waiting for CI MongoDB container..."
+                    echo "Waiting for standalone CI MongoDB container..."
                     until docker exec "${CI_MONGO_CONTAINER}" mongosh --quiet --eval "db.adminCommand('ping').ok" 2>/dev/null | grep -q 1; do
                         sleep 2
                     done
 
-                    echo "Initializing CI MongoDB replica set (rs0)..."
-                    docker exec "${CI_MONGO_CONTAINER}" mongosh --quiet --eval '
-                        try {
-                            rs.status();
-                            print("Replica set already initialized");
-                        } catch (e) {
-                            const res = rs.initiate({
-                                _id: "rs0",
-                                members: [{ _id: 0, host: "mongo-ci:27017" }]
-                            });
-                            if (!res || res.ok !== 1) {
-                                throw new Error("Replica set initiate failed: " + JSON.stringify(res));
-                            }
-                        }
-                    '
-
-                    echo "Waiting for CI MongoDB primary..."
-                    until docker exec "${CI_MONGO_CONTAINER}" mongosh --quiet --eval "db.hello().isWritablePrimary" 2>/dev/null | grep -q true; do
-                        sleep 2
-                    done
-
-                    echo "Verifying replica set readiness and running pytest (zero skipped tests allowed)..."
+                    echo "Verifying MongoDB connectivity and running pytest..."
                     docker run --rm -i \
                         --network "${CI_NETWORK}" \
-                        -e MONGO_URI="mongodb://${CI_MONGO_ALIAS}:27017/${CI_TEST_DB}?replicaSet=rs0" \
+                        -e MONGO_URI="mongodb://${CI_MONGO_ALIAS}:27017/${CI_TEST_DB}" \
                         -e MONGO_DB_NAME="${CI_TEST_DB}" \
                         "${BACKEND_TEST_IMAGE}" \
                         bash -s <<'EOF'
@@ -120,9 +99,9 @@ python - <<'PY'
 import os
 import pymongo
 
-hello = pymongo.MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=5000).admin.command("hello")
-assert hello.get("setName") == "rs0" and hello.get("isWritablePrimary") is True, f"Replica set not ready: {hello}"
-print("Verified rs0 primary:", hello.get("setName"))
+res = pymongo.MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=5000).admin.command("ping")
+assert res.get("ok") == 1, f"MongoDB ping failed: {res}"
+print("Verified standalone MongoDB connection:", res)
 PY
 pytest -v -rs
 EOF

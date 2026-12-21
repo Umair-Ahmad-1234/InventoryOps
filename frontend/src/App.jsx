@@ -124,7 +124,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="side-status">
-            <span className="status-dot" /> MongoDB rs0 workspace
+            <span className="status-dot" /> MongoDB workspace
           </div>
           <div className="user-block">
             <div className="avatar">{userInitial}</div>
@@ -368,7 +368,7 @@ function Dashboard() {
               ])}
             />
           ) : (
-            <Empty text="No low-stock records detected. Visit DB Insights to load a demo dataset or add stock records." />
+            <Empty text="No low-stock records detected. Add products, warehouses, and stock records to track inventory health." />
           )}
         </div>
 
@@ -402,10 +402,10 @@ function Dashboard() {
       <div className="info-banner">
         <Database size={19} />
         <div>
-          <b>Advanced DBMS Features Live</b>
+          <b>Database Insights Available</b>
           <p>
-            Open <b>DB Insights</b> to inspect all 8 MongoDB collections, $jsonSchema validators,
-            explain(&quot;executionStats&quot;) benchmarks, and ACID transaction commit/rollback demos — or load a sample multi-warehouse dataset in one click.
+            Open <b>DB Insights</b> to view live MongoDB summary statistics, query execution status
+            (<code>explain(&quot;executionStats&quot;)</code>), and the collection &amp; index explorer.
           </p>
         </div>
       </div>

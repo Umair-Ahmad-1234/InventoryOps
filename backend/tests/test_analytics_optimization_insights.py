@@ -1,12 +1,6 @@
-import pytest
-
-
-def test_reports_optimization_and_insights(
-    api_client, auth_headers, seed_base_entities, replica_set_ready
+def test_reports_optimization_and_simplified_insights(
+    api_client, auth_headers, seed_base_entities
 ):
-    if not replica_set_ready:
-        pytest.skip("Replica set required for transactional setup in analytics test")
-
     # Setup stock:
     # TEST-WH1 TEST-P1: qty=60, res=5 -> avail=55 (> threshold 20 -> surplus=35)
     # TEST-WH2 TEST-P1: qty=8, res=2 -> avail=6 (<= reorder 10 -> low stock, solvable by transfer!)
@@ -30,7 +24,6 @@ def test_reports_optimization_and_insights(
         },
     )
     assert sale.status_code == 200
-    # After sale: WH1 P1 qty=50, avail=45, surplus=25
 
     # Dashboard summary
     dash = api_client.get("/api/dashboard/summary", headers=auth_headers).json()
@@ -80,25 +73,35 @@ def test_reports_optimization_and_insights(
     assert opt["purchaseRecommendations"][0]["productId"] == "TEST-P2"
     assert opt["purchaseRecommendations"][0]["supplierId"] == "TEST-SUP1"
 
-    # Database Insights endpoints
-    cols = api_client.get("/api/insights/collections", headers=auth_headers).json()
+    # Simplified Database Insights (Summary + Execution Status + Collection Explorer only)
+    cols_res = api_client.get("/api/insights/collections", headers=auth_headers)
+    assert cols_res.status_code == 200
+    cols = cols_res.json()
     assert len(cols["collections"]) == 8
-    assert cols["replicaSet"]["transactionsSupported"] is True
+    assert cols["summary"]["mode"] == "standalone"
+    assert cols["summary"]["status"] == "connected"
+    assert cols["summary"]["validatedCollections"] == 8
+    assert "replicaSet" not in cols
 
-    aggs = api_client.get("/api/insights/aggregations", headers=auth_headers).json()
-    assert len(aggs["demos"]) == 4
-
-    exp = api_client.get("/api/insights/explain", headers=auth_headers).json()
+    exp_res = api_client.get("/api/insights/explain", headers=auth_headers)
+    assert exp_res.status_code == 200
+    exp = exp_res.json()
     assert exp["benchmarks"][0]["indexed"]["scanStage"] == "IXSCAN"
     assert exp["benchmarks"][0]["nonIndexed"]["scanStage"] == "COLLSCAN"
 
-    val = api_client.post("/api/insights/validation-demo", headers=auth_headers).json()
-    assert val["validTest"]["accepted"] is True
-    assert val["invalidTest"]["rejected"] is True
-    assert val["invalidTest"]["errorCode"] == 121
+    # Removed demo endpoints must no longer be registered or accessible
+    from app.main import app
 
-    tx_c = api_client.post("/api/insights/transaction-demo", headers=auth_headers, json={"mode": "commit", "qty": 5}).json()
-    assert tx_c["committed"] is True and tx_c["integrityVerified"] is True
+    registered_paths = {getattr(r, "path", "") for r in app.routes}
+    for removed in (
+        "/api/insights/aggregations",
+        "/api/insights/validation-demo",
+        "/api/insights/transaction-demo",
+        "/api/insights/seed-demo",
+    ):
+        assert removed not in registered_paths
 
-    tx_r = api_client.post("/api/insights/transaction-demo", headers=auth_headers, json={"mode": "rollback", "qty": 5}).json()
-    assert tx_r["rolledBack"] is True and tx_r["integrityVerified"] is True
+    assert api_client.get("/api/insights/aggregations", headers=auth_headers).status_code in (404, 405)
+    assert api_client.post("/api/insights/validation-demo", headers=auth_headers).status_code in (404, 405)
+    assert api_client.post("/api/insights/transaction-demo", headers=auth_headers, json={"mode": "commit"}).status_code in (404, 405)
+    assert api_client.post("/api/insights/seed-demo", headers=auth_headers).status_code in (404, 405)

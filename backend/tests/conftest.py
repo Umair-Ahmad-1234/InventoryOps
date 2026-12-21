@@ -9,7 +9,7 @@ os.environ.setdefault("JWT_SECRET", "pytest-isolated-secret-key")
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import client as mongo_client, db as test_db, init_database
+from app.db import db as test_db, init_database
 from app.main import app
 
 
@@ -59,12 +59,6 @@ def auth_headers(api_client):
     assert res.status_code == 200
     token = res.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
-
-
-@pytest.fixture(scope="session")
-def replica_set_ready():
-    hello = mongo_client.admin.command("hello")
-    return bool(hello.get("setName")) and bool(hello.get("isWritablePrimary"))
 
 
 @pytest.fixture

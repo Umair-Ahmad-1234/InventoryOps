@@ -1,17 +1,25 @@
 import pytest
 from fastapi import HTTPException
 
-from app.db import client as mongo_client, db as test_db
-from app.schemas import TransferItem, TransferPayload
-from app.services.inventory import execute_transfer
+from app.db import db as test_db
+from app.schemas import (
+    PurchaseReceiveItem,
+    PurchaseReceivePayload,
+    SalesOrderCreate,
+    SalesOrderItem,
+    TransferItem,
+    TransferPayload,
+)
+from app.services.inventory import (
+    create_sales_order,
+    execute_transfer,
+    receive_purchase_order,
+)
 
 
-def test_purchase_order_partial_full_and_duplicate_receive(
-    api_client, auth_headers, seed_base_entities, replica_set_ready
+def test_purchase_order_partial_full_duplicate_and_compensation(
+    api_client, auth_headers, seed_base_entities
 ):
-    if not replica_set_ready:
-        pytest.skip("Replica set required for transactional purchase receiving")
-
     # Initial stock = 10
     assert (
         api_client.post(
@@ -47,6 +55,20 @@ def test_purchase_order_partial_full_and_duplicate_receive(
     assert part.json()["status"] == "partially_received"
     assert test_db.warehouseStocks.find_one({"warehouseId": "TEST-WH1", "productId": "TEST-P1"})["quantity"] == 17
 
+    # Simulated failure mid-receive must revert stock & PO status cleanly
+    with pytest.raises(HTTPException) as exc_info:
+        receive_purchase_order(
+            "TEST-PO-1",
+            PurchaseReceivePayload(items=[PurchaseReceiveItem(productId="TEST-P1", qty=5)]),
+            active_db=test_db,
+            simulate_failure=True,
+        )
+    assert exc_info.value.status_code == 500
+    assert test_db.warehouseStocks.find_one({"warehouseId": "TEST-WH1", "productId": "TEST-P1"})["quantity"] == 17
+    po_after_fail = test_db.purchaseOrders.find_one({"purchaseOrderId": "TEST-PO-1"})
+    assert po_after_fail["status"] == "partially_received"
+    assert po_after_fail["items"][0]["receivedQty"] == 7
+
     # Over-receive rejected (only 13 remaining)
     over = api_client.post(
         "/api/purchase-orders/TEST-PO-1/receive",
@@ -65,16 +87,13 @@ def test_purchase_order_partial_full_and_duplicate_receive(
     dup = api_client.post("/api/purchase-orders/TEST-PO-1/receive", headers=auth_headers, json={})
     assert dup.status_code == 400
 
-    # Movements logged
+    # Movements logged (partial + full = 2)
     assert test_db.stockMovements.count_documents({"referenceId": "TEST-PO-1", "reason": "purchase-receive"}) == 2
 
 
-def test_sales_order_atomic_deduction_rollback_and_cancellation(
-    api_client, auth_headers, seed_base_entities, replica_set_ready
+def test_sales_order_deduction_compensation_and_cancellation(
+    api_client, auth_headers, seed_base_entities
 ):
-    if not replica_set_ready:
-        pytest.skip("Replica set required for transactional sales orders")
-
     api_client.post(
         "/api/warehouseStocks",
         headers=auth_headers,
@@ -86,7 +105,7 @@ def test_sales_order_atomic_deduction_rollback_and_cancellation(
         json={"warehouseId": "TEST-WH1", "productId": "TEST-P2", "quantity": 3, "reservedQty": 0},
     )
 
-    # Multi-item sale where 2nd item fails -> 1st item must roll back cleanly
+    # Multi-item sale where 2nd item lacks available stock -> 1st item must stay untouched
     fail_sale = api_client.post(
         "/api/sales-orders",
         headers=auth_headers,
@@ -99,6 +118,22 @@ def test_sales_order_atomic_deduction_rollback_and_cancellation(
     assert fail_sale.status_code == 400
     assert test_db.warehouseStocks.find_one({"warehouseId": "TEST-WH1", "productId": "TEST-P1"})["quantity"] == 20
     assert test_db.salesOrders.find_one({"salesOrderId": "TEST-SO-FAIL"}) is None
+
+    # Simulated failure after deducting items must compensate and restore all stock
+    with pytest.raises(HTTPException) as exc_info:
+        create_sales_order(
+            SalesOrderCreate(
+                salesOrderId="TEST-SO-COMP",
+                warehouseId="TEST-WH1",
+                items=[SalesOrderItem(productId="TEST-P1", qty=4), SalesOrderItem(productId="TEST-P2", qty=1)],
+            ),
+            active_db=test_db,
+            simulate_failure=True,
+        )
+    assert exc_info.value.status_code == 500
+    assert test_db.warehouseStocks.find_one({"warehouseId": "TEST-WH1", "productId": "TEST-P1"})["quantity"] == 20
+    assert test_db.warehouseStocks.find_one({"warehouseId": "TEST-WH1", "productId": "TEST-P2"})["quantity"] == 3
+    assert test_db.salesOrders.find_one({"salesOrderId": "TEST-SO-COMP"}) is None
 
     # Valid sale respecting available stock (15 available for P1, 3 for P2)
     ok_sale = api_client.post(
@@ -116,7 +151,7 @@ def test_sales_order_atomic_deduction_rollback_and_cancellation(
     assert test_db.warehouseStocks.find_one({"warehouseId": "TEST-WH1", "productId": "TEST-P2"})["quantity"] == 1
     assert test_db.stockMovements.count_documents({"referenceId": "TEST-SO-1", "reason": "sale"}) == 2
 
-    # Cancel restores stock atomically once
+    # Cancel restores stock once
     cancel = api_client.patch(
         "/api/sales-orders/TEST-SO-1/status",
         headers=auth_headers,
@@ -136,12 +171,9 @@ def test_sales_order_atomic_deduction_rollback_and_cancellation(
     assert reopen.status_code == 400
 
 
-def test_stock_transfer_commit_and_rollback(
-    api_client, auth_headers, seed_base_entities, replica_set_ready
+def test_stock_transfer_success_and_compensation(
+    api_client, auth_headers, seed_base_entities
 ):
-    if not replica_set_ready:
-        pytest.skip("Replica set required for transactional stock transfers")
-
     api_client.post(
         "/api/warehouseStocks",
         headers=auth_headers,
@@ -165,7 +197,19 @@ def test_stock_transfer_commit_and_rollback(
     )
     assert same.status_code == 400
 
-    # Commit transfer of 10 units
+    # Transfer exceeding available stock (35) rejected
+    over = api_client.post(
+        "/api/transfers",
+        headers=auth_headers,
+        json={
+            "fromWarehouseId": "TEST-WH1",
+            "toWarehouseId": "TEST-WH2",
+            "items": [{"productId": "TEST-P1", "qty": 36}],
+        },
+    )
+    assert over.status_code == 400
+
+    # Successful transfer of 10 units
     ok = api_client.post(
         "/api/transfers",
         headers=auth_headers,
@@ -185,7 +229,7 @@ def test_stock_transfer_commit_and_rollback(
     assert body["stockSnapshots"][0]["destinationAfter"] == 15
     assert test_db.stockMovements.count_documents({"referenceId": body["transferId"]}) == 2
 
-    # Simulated mid-transaction rollback preserves exact state
+    # Simulated mid-transfer failure triggers compensation preserving exact stock & logs
     mv_before = test_db.stockMovements.count_documents({})
     tr_before = test_db.stockTransfers.count_documents({})
     with pytest.raises(HTTPException) as exc_info:
@@ -196,7 +240,6 @@ def test_stock_transfer_commit_and_rollback(
                 items=[TransferItem(productId="TEST-P1", qty=8)],
             ),
             active_db=test_db,
-            active_client=mongo_client,
             simulate_failure=True,
         )
     assert exc_info.value.status_code == 500

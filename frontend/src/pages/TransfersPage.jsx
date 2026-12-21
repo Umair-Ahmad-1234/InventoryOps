@@ -86,16 +86,16 @@ export default function TransfersPage() {
     <>
       <PageHeading
         title="Stock Transfers"
-        subtitle="Move inventory between warehouses inside an ACID MongoDB multi-document transaction"
+        subtitle="Move inventory safely between warehouses with availability guards and compensating recovery"
       />
 
       <div className="panel transfer-panel">
         <div className="panel-head">
           <div>
             <h3>Execute inter-warehouse transfer</h3>
-            <p>Deducts source stock, credits destination stock, writes dual movements & transfer record atomically</p>
+            <p>Validates source availability, updates source and destination stock, and logs dual stock movements</p>
           </div>
-          <span className="pill info">ACID Transaction</span>
+          <span className="pill info">Stock Transfer</span>
         </div>
 
         <form onSubmit={submit} className="form-grid">
@@ -197,14 +197,14 @@ export default function TransfersPage() {
 
           <div className="form-actions">
             <button type="submit" className="primary" disabled={busy}>
-              {busy ? 'Committing transaction…' : 'Execute transfer'}
+              {busy ? 'Executing transfer…' : 'Execute transfer'}
             </button>
           </div>
         </form>
 
         {result && (
           <div className="success-box">
-            <b>Transfer committed: {result.transferId}</b>
+            <b>Transfer completed: {result.transferId}</b>
             {(result.stockSnapshots || []).map((snap) => (
               <div key={snap.productId} className="snap-line">
                 {snap.productId} (×{snap.qty}): {result.fromWarehouseId} {snap.sourceBefore} →{' '}

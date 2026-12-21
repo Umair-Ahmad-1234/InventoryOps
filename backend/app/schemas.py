@@ -210,11 +210,3 @@ class TransferPayload(BaseModel):
     @classmethod
     def check_wh(cls, v: str, info):
         return _non_empty(v, info.field_name)
-
-
-class TransactionDemoPayload(BaseModel):
-    mode: Literal["commit", "rollback"] = "rollback"
-    fromWarehouseId: Optional[str] = None
-    toWarehouseId: Optional[str] = None
-    productId: Optional[str] = None
-    qty: int = Field(default=5, ge=1)

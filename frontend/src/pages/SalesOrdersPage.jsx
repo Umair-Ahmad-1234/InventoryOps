@@ -99,7 +99,7 @@ export default function SalesOrdersPage() {
         notes,
       });
       setMsg(
-        `Sales order ${res.data.salesOrderId} created (${fmtCurrency(res.data.totalAmount)}). Stock deducted & movements logged atomically.`
+        `Sales order ${res.data.salesOrderId} created (${fmtCurrency(res.data.totalAmount)}). Stock deducted & movements logged.`
       );
       setItems([{ productId: '', qty: 1 }]);
       setNotes('');
@@ -115,7 +115,7 @@ export default function SalesOrdersPage() {
     if (
       nextStatus === 'cancelled' &&
       !window.confirm(
-        `Cancel ${order.salesOrderId}? This will atomically restore deducted stock to ${order.warehouseId}.`
+        `Cancel ${order.salesOrderId}? This will restore deducted stock to ${order.warehouseId}.`
       )
     ) {
       return;
@@ -135,16 +135,16 @@ export default function SalesOrdersPage() {
     <>
       <PageHeading
         title="Sales Orders"
-        subtitle="Transactional sales with live availability checks, atomic stock deduction, and movement audit logs"
+        subtitle="Record sales with live availability checks, guarded stock deduction, and movement audit logs"
       />
 
       <div className="panel">
         <div className="panel-head">
           <div>
             <h3>Create sales order</h3>
-            <p>All items are checked against Available Stock (Quantity − Reserved) inside a MongoDB transaction</p>
+            <p>All items are validated against Available Stock (Quantity − Reserved) before stock deduction</p>
           </div>
-          <span className="pill info">Transactional</span>
+          <span className="pill info">Stock Guarded</span>
         </div>
 
         <form onSubmit={submitOrder} className="stack">
@@ -256,7 +256,7 @@ export default function SalesOrdersPage() {
 
           <div className="form-actions">
             <button type="submit" className="primary" disabled={busy}>
-              {busy ? 'Processing transaction…' : 'Submit Sales Order'}
+              {busy ? 'Submitting order…' : 'Submit Sales Order'}
             </button>
           </div>
         </form>
@@ -314,7 +314,7 @@ export default function SalesOrdersPage() {
             ])}
           />
         ) : (
-          <Empty text="No sales orders yet. Create one above to test transactional stock deduction." />
+          <Empty text="No sales orders yet. Create one above to record a sale and deduct stock." />
         )}
       </div>
     </>

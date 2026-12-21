@@ -161,7 +161,7 @@ export default function PurchaseOrdersPage() {
         items: receiveItems,
       });
       setMsg(
-        `Received stock for ${res.data.purchaseOrderId} (status: ${res.data.status}). Warehouse stock & movements updated atomically.`
+        `Received stock for ${res.data.purchaseOrderId} (status: ${res.data.status}). Warehouse stock & movements updated.`
       );
       setReceiveTarget(null);
       loadAll();
@@ -189,7 +189,7 @@ export default function PurchaseOrdersPage() {
     <>
       <PageHeading
         title="Purchase Orders"
-        subtitle="Issue supplier purchase orders and receive partial or full deliveries atomically into warehouse stock"
+        subtitle="Issue supplier purchase orders and receive partial or full deliveries into warehouse stock"
       />
 
       <div className="panel">
@@ -384,7 +384,7 @@ export default function PurchaseOrdersPage() {
           <form onSubmit={submitReceive} className="stack">
             <p className="muted-note">
               Destination warehouse: <b>{receiveTarget.warehouseId}</b>. Enter full or partial
-              quantities below to update stock and log movements atomically.
+              quantities below to update stock and log movements.
             </p>
             {(receiveTarget.items || []).map((it) => {
               const rem = Number(it.qty) - Number(it.receivedQty || 0);

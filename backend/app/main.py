@@ -19,7 +19,6 @@ from .schemas import (
     SalesOrderStatusUpdate,
     SupplierCreate,
     SupplierUpdate,
-    TransactionDemoPayload,
     TransferPayload,
     WarehouseCreate,
     WarehouseStockCreate,
@@ -39,12 +38,8 @@ from .services.analytics import (
     get_warehouse_surplus,
 )
 from .services.insights import (
-    get_aggregation_demos,
     get_collections_overview,
     run_index_performance_demo,
-    run_transaction_demo,
-    run_validation_demo,
-    seed_demo_data,
 )
 from .services.inventory import (
     cancel_purchase_order,
@@ -79,9 +74,9 @@ UPDATE_MODELS = {
 }
 DOMAIN_MANAGED_COLLECTIONS = {
     "stockMovements": "stockMovements is an append-only audit log and cannot be modified directly",
-    "stockTransfers": "Use POST /api/transfers to execute transactional stock transfers",
-    "salesOrders": "Use /api/sales-orders endpoints so inventory deductions and cancellations stay atomic",
-    "purchaseOrders": "Use /api/purchase-orders endpoints so stock receiving stays atomic",
+    "stockTransfers": "Use POST /api/transfers to execute stock transfers safely",
+    "salesOrders": "Use /api/sales-orders endpoints so inventory deductions and cancellations stay consistent",
+    "purchaseOrders": "Use /api/purchase-orders endpoints so stock receiving stays consistent",
 }
 
 
@@ -103,12 +98,9 @@ def startup():
 def health():
     try:
         client.admin.command("ping")
-        hello = client.admin.command("hello")
         return {
             "status": "healthy",
             "database": "connected",
-            "replicaSet": hello.get("setName"),
-            "isWritablePrimary": bool(hello.get("isWritablePrimary", False)),
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
     except Exception as exc:
@@ -138,7 +130,7 @@ def me(user=Depends(current_user)):
 
 
 # ---------------------------------------------------------------------------
-# Dashboard & Analytics Reports (Phase 7)
+# Dashboard & Analytics Reports
 # ---------------------------------------------------------------------------
 
 @app.get("/api/dashboard/summary")
@@ -222,7 +214,7 @@ def report_low_stock(
 
 
 # ---------------------------------------------------------------------------
-# Stock Optimization (Phase 8)
+# Stock Optimization
 # ---------------------------------------------------------------------------
 
 @app.get("/api/optimization/suggestions")
@@ -231,7 +223,7 @@ def optimization_suggestions(user=Depends(current_user)):
 
 
 # ---------------------------------------------------------------------------
-# Database Insights (Phase 9)
+# Database Insights (Summary, Execution Status, Collection Explorer)
 # ---------------------------------------------------------------------------
 
 @app.get("/api/insights/collections")
@@ -239,33 +231,13 @@ def insights_collections(user=Depends(current_user)):
     return get_collections_overview()
 
 
-@app.get("/api/insights/aggregations")
-def insights_aggregations(user=Depends(current_user)):
-    return get_aggregation_demos()
-
-
 @app.get("/api/insights/explain")
 def insights_explain(user=Depends(current_user)):
     return run_index_performance_demo()
 
 
-@app.post("/api/insights/validation-demo")
-def insights_validation_demo(user=Depends(current_user)):
-    return run_validation_demo()
-
-
-@app.post("/api/insights/transaction-demo")
-def insights_transaction_demo(payload: TransactionDemoPayload, user=Depends(current_user)):
-    return run_transaction_demo(payload)
-
-
-@app.post("/api/insights/seed-demo")
-def insights_seed_demo(user=Depends(current_user)):
-    return seed_demo_data()
-
-
 # ---------------------------------------------------------------------------
-# Domain Workflows: Sales Orders, Purchase Orders, Stock Transfers (Phases 4-6)
+# Domain Workflows: Sales Orders, Purchase Orders, Stock Transfers
 # ---------------------------------------------------------------------------
 
 @app.get("/api/sales-orders")
@@ -313,7 +285,7 @@ def create_transfer(payload: TransferPayload, user=Depends(current_user)):
 
 
 # ---------------------------------------------------------------------------
-# Hardened Generic Collection CRUD (Phase 3)
+# Hardened Generic Collection CRUD
 # ---------------------------------------------------------------------------
 
 def _validate_stock_references(warehouse_id: str, product_id: str):

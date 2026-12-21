@@ -4,7 +4,7 @@ from bson import ObjectId
 from pymongo import ASCENDING, DESCENDING, MongoClient
 from pymongo.errors import CollectionInvalid, OperationFailure
 
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/inventoryops_db?replicaSet=rs0")
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/inventoryops_db")
 DB_NAME = os.getenv("MONGO_DB_NAME", "inventoryops_db")
 
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)

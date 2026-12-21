@@ -20,13 +20,13 @@ export const createRecord = (collection, payload) => api.post(`/${collection}`, 
 export const updateRecord = (collection, id, payload) => api.put(`/${collection}/${id}`, payload);
 export const deleteRecord = (collection, id) => api.delete(`/${collection}/${id}`);
 
-// Sales Orders (Transactional)
+// Sales Orders
 export const listSalesOrders = () => api.get('/sales-orders');
 export const createSalesOrder = (payload) => api.post('/sales-orders', payload);
 export const updateSalesOrderStatus = (id, status) =>
   api.patch(`/sales-orders/${encodeURIComponent(id)}/status`, { status });
 
-// Purchase Orders (Transactional Receiving)
+// Purchase Orders
 export const listPurchaseOrders = () => api.get('/purchase-orders');
 export const createPurchaseOrder = (payload) => api.post('/purchase-orders', payload);
 export const receivePurchaseOrder = (id, payload = {}) =>
@@ -34,7 +34,7 @@ export const receivePurchaseOrder = (id, payload = {}) =>
 export const cancelPurchaseOrder = (id) =>
   api.patch(`/purchase-orders/${encodeURIComponent(id)}/cancel`);
 
-// Stock Transfers (Transactional)
+// Stock Transfers
 export const createTransfer = (payload) => api.post('/transfers', payload);
 
 // Reports & Aggregations
@@ -52,10 +52,6 @@ export const getOptimizationSuggestions = () => api.get('/optimization/suggestio
 
 // Database Insights
 export const getInsightsCollections = () => api.get('/insights/collections');
-export const getInsightsAggregations = () => api.get('/insights/aggregations');
 export const getInsightsExplain = () => api.get('/insights/explain');
-export const runInsightsValidationDemo = () => api.post('/insights/validation-demo');
-export const runInsightsTransactionDemo = (payload) => api.post('/insights/transaction-demo', payload);
-export const seedDemoData = () => api.post('/insights/seed-demo');
 
 export default api;

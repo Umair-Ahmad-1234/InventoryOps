@@ -4,6 +4,7 @@ def test_health_endpoint(api_client):
     body = res.json()
     assert body["status"] == "healthy"
     assert body["database"] == "connected"
+    assert "replicaSet" not in body
 
 
 def test_login_invalid_credentials(api_client):
