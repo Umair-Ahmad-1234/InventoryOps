@@ -29,7 +29,7 @@ export default function OptimizationPage() {
     <>
       <PageHeading
         title="Stock Optimization"
-        subtitle="Database-driven transfer and restocking recommendations (user confirmation required before execution)"
+        subtitle="Transfer and restocking recommendations based on current warehouse stock levels"
         action={
           <button className="secondary" onClick={load}>
             Recalculate

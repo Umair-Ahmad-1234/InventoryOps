@@ -86,14 +86,14 @@ export default function TransfersPage() {
     <>
       <PageHeading
         title="Stock Transfers"
-        subtitle="Move inventory safely between warehouses with availability guards and compensating recovery"
+        subtitle="Move inventory between warehouses with real-time availability checks"
       />
 
       <div className="panel transfer-panel">
         <div className="panel-head">
           <div>
             <h3>Execute inter-warehouse transfer</h3>
-            <p>Validates source availability, updates source and destination stock, and logs dual stock movements</p>
+            <p>Checks source availability, updates source and destination stock, and logs stock movements</p>
           </div>
           <span className="pill info">Stock Transfer</span>
         </div>

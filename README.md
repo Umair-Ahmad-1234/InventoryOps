@@ -1,14 +1,13 @@
 # InventoryOps — Multi-Warehouse Inventory Management System
 
-Full-stack Advanced DBMS + DevOps project built with React 18 (Vite), FastAPI (PyMongo), standalone MongoDB 7 with persistent Docker named-volume storage, Nginx, Docker Compose, and a declarative Jenkins CI/CD pipeline.
+Full-stack DevOps project built with React 18 (Vite), FastAPI (PyMongo), standalone MongoDB 7 with persistent Docker named-volume storage, Nginx, Docker Compose, and a declarative Jenkins CI/CD pipeline.
 
 ## Application Modules
-- **Authentication:** JWT login & session validation
-- **Dashboard:** Real-time counts, inventory valuation, `$facet` exact low-stock alerts, recent movements
-- **Master & Stock CRUD:** Products, Warehouses, Suppliers, Stock Records (`Available = Quantity − Reserved`)
-- **Inventory Operations:** Sales Orders (atomic availability guards, stock deduction & cancellation restore), Purchase Orders (partial/full receiving with concurrency guard), Stock Transfers (guarded updates with failure compensation), append-only Stock Movements audit trail
-- **Analytics & Optimization:** 8 MongoDB aggregation reports (`$group`, `$lookup`, `$dateTrunc`, `$facet`, `$expr`) and database-driven Stock Optimization
-- **Database Insights (`/db-insights`):** Live database Summary, Query Execution Status (`explain("executionStats")`), and Collection Explorer with document counts, indexes, and `$jsonSchema` validation metadata
+- **Authentication:** JWT login & session management
+- **Dashboard:** Real-time counts, inventory valuation, low-stock alerts, and recent stock movements
+- **Master & Stock CRUD:** Products, Warehouses, Suppliers, and Stock Records (`Available = Quantity − Reserved`)
+- **Inventory Operations:** Sales Orders (live availability checks, stock deduction & cancellation restore), Purchase Orders (partial/full receiving), Stock Transfers (inter-warehouse transfers with failure recovery), and Stock Movements history
+- **Optimization & Reports:** Transfer/restock recommendations and inventory/sales summary reports
 
 ## Local Startup (Docker Compose)
 1. Copy `.env.example` to `.env` and customize values if needed (never commit `.env`).
@@ -86,16 +85,14 @@ Create **one** Jenkins credential before enabling Docker Hub publishing:
    - **Script Path:** `Jenkinsfile`
 5. Click **Save**.
 
-### GitHub Webhook Configuration
-To trigger Jenkins automatically on every push to GitHub:
-1. Ensure your Jenkins server is reachable from GitHub over HTTPS/HTTP.
-2. Open your GitHub repository → **Settings → Webhooks → Add webhook**.
-3. Configure:
-   - **Payload URL:** `<YOUR_JENKINS_BASE_URL>/github-webhook/` *(include the trailing slash)*.
-   - **Content type:** `application/json`
-   - **Which events would you like to trigger this webhook?:** `Just the push event`.
-   - **Active:** checked.
-4. Click **Add webhook** and verify the **Recent Deliveries** tab returns HTTP `200`.
+### Automatic Triggering (Poll SCM)
+Because local Jenkins instances cannot receive public GitHub webhooks, the `Jenkinsfile` configures automatic SCM polling every 2 minutes:
+```groovy
+triggers {
+    pollSCM('H/2 * * * *')
+}
+```
+When new commits are pushed to `main`, Jenkins detects them automatically on its next poll cycle and runs the full CI/CD pipeline. If you deploy Jenkins on a publicly reachable server, you can additionally enable a GitHub webhook pointing to `<YOUR_JENKINS_BASE_URL>/github-webhook/`.
 
 ### Interpreting Stage Failures
 | Failing Stage | Common Cause | What to Check |

@@ -77,6 +77,50 @@ def test_product_crud_and_duplicate_checks(api_client, auth_headers):
     assert deleted.status_code == 200
 
 
+def test_warehouse_and_supplier_crud(api_client, auth_headers):
+    # Warehouse CRUD
+    w_create = api_client.post(
+        "/api/warehouses",
+        headers=auth_headers,
+        json={"warehouseId": "TEST-WH-CRUD", "name": "Islamabad Hub", "city": "Islamabad", "capacity": 800},
+    )
+    assert w_create.status_code == 200
+    w_id = w_create.json()["id"]
+
+    w_upd = api_client.put(
+        f"/api/warehouses/{w_id}",
+        headers=auth_headers,
+        json={"capacity": 950},
+    )
+    assert w_upd.status_code == 200
+    assert w_upd.json()["capacity"] == 950
+
+    w_list = api_client.get("/api/warehouses", headers=auth_headers)
+    assert any(w["warehouseId"] == "TEST-WH-CRUD" and w["capacity"] == 950 for w in w_list.json())
+    assert api_client.delete(f"/api/warehouses/{w_id}", headers=auth_headers).status_code == 200
+
+    # Supplier CRUD
+    s_create = api_client.post(
+        "/api/suppliers",
+        headers=auth_headers,
+        json={"supplierId": "TEST-SUP-CRUD", "name": "Fast Logistics", "contact": "ops@fast.test", "leadTimeDays": 5},
+    )
+    assert s_create.status_code == 200
+    s_id = s_create.json()["id"]
+
+    s_upd = api_client.put(
+        f"/api/suppliers/{s_id}",
+        headers=auth_headers,
+        json={"leadTimeDays": 2},
+    )
+    assert s_upd.status_code == 200
+    assert s_upd.json()["leadTimeDays"] == 2
+
+    s_list = api_client.get("/api/suppliers", headers=auth_headers)
+    assert any(s["supplierId"] == "TEST-SUP-CRUD" and s["leadTimeDays"] == 2 for s in s_list.json())
+    assert api_client.delete(f"/api/suppliers/{s_id}", headers=auth_headers).status_code == 200
+
+
 def test_warehouse_stock_validation_and_references(api_client, auth_headers, seed_base_entities):
     # Invalid warehouse reference -> 404
     bad_ref = api_client.post(

@@ -15,11 +15,11 @@ import { BarList, Empty, PageHeading, StatusPill, Table, fmtCurrency } from '../
 
 const TABS = [
   ['inventory', 'Inventory Valuation'],
-  ['warehouse', 'By Warehouse ($group)'],
-  ['category', 'By Category ($group)'],
+  ['warehouse', 'By Warehouse'],
+  ['category', 'By Category'],
   ['best', 'Best Selling'],
   ['slow', 'Slow Moving'],
-  ['monthly', 'Monthly Trends ($dateTrunc)'],
+  ['monthly', 'Monthly Sales Trends'],
   ['health', 'Low Stock & Surplus'],
 ];
 
@@ -103,7 +103,7 @@ export default function ReportsPage() {
     <>
       <PageHeading
         title="Reports & Analytics"
-        subtitle="MongoDB aggregation pipelines ($group, $lookup, $unwind, $dateTrunc, $facet, $expr)"
+        subtitle="Inventory valuation, sales performance, and stock health summaries"
         action={
           <button className="secondary" onClick={loadReports}>
             Refresh reports
@@ -138,7 +138,7 @@ export default function ReportsPage() {
           </div>
           <div className="stat-label">Low-Stock Alerts</div>
           <div className="stat-value">{data.lowStock?.totalLowStock ?? '—'}</div>
-          <div className="stat-foot">Exact $facet count</div>
+          <div className="stat-foot">Items at or below reorder level</div>
         </div>
         <div className="stat-card">
           <div className="stat-icon tint-2">
@@ -213,7 +213,7 @@ export default function ReportsPage() {
 
         {error && <div className="error-box">{error}</div>}
         {loading ? (
-          <Empty text="Running MongoDB aggregation pipelines…" />
+          <Empty text="Loading inventory reports…" />
         ) : (
           <>
             {tab === 'inventory' &&

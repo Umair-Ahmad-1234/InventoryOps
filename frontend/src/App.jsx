@@ -16,7 +16,6 @@ import {
   CircleAlert,
   Activity,
   Sparkles,
-  Database,
 } from 'lucide-react';
 import {
   login,
@@ -33,7 +32,6 @@ import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
 import TransfersPage from './pages/TransfersPage';
 import ReportsPage from './pages/ReportsPage';
 import OptimizationPage from './pages/OptimizationPage';
-import DbInsightsPage from './pages/DbInsightsPage';
 
 const NUMERIC_FIELDS = [
   'unitPrice',
@@ -56,27 +54,37 @@ const nav = [
   { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight },
   { to: '/optimization', label: 'Optimization', icon: Sparkles },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
-  { to: '/db-insights', label: 'DB Insights', icon: Database },
 ];
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('inventoryops_token'));
   const [user, setUser] = useState(JSON.parse(localStorage.getItem('inventoryops_user') || 'null'));
+  const [sessionNotice, setSessionNotice] = useState('');
   const [mobile, setMobile] = useState(false);
 
   const onLogin = (data) => {
     localStorage.setItem('inventoryops_token', data.access_token);
     localStorage.setItem('inventoryops_user', JSON.stringify(data.user));
+    setSessionNotice('');
     setToken(data.access_token);
     setUser(data.user);
   };
 
-  const logout = () => {
+  const logout = (notice = '') => {
     localStorage.removeItem('inventoryops_token');
     localStorage.removeItem('inventoryops_user');
     setToken(null);
     setUser(null);
+    setSessionNotice(notice);
   };
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout('Your session expired. Please sign in again.');
+    };
+    window.addEventListener('inventoryops:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('inventoryops:unauthorized', handleUnauthorized);
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -86,11 +94,13 @@ function App() {
         localStorage.setItem('inventoryops_user', JSON.stringify(r.data));
       })
       .catch((err) => {
-        if (err?.response?.status === 401) logout();
+        if (err?.response?.status === 401) {
+          logout('Your session expired. Please sign in again.');
+        }
       });
   }, [token]);
 
-  if (!token) return <Login onLogin={onLogin} />;
+  if (!token) return <Login onLogin={onLogin} notice={sessionNotice} />;
   const userInitial = (user?.username || 'A')[0].toUpperCase();
 
   return (
@@ -124,7 +134,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="side-status">
-            <span className="status-dot" /> MongoDB workspace
+            <span className="status-dot" /> Inventory workspace
           </div>
           <div className="user-block">
             <div className="avatar">{userInitial}</div>
@@ -132,7 +142,7 @@ function App() {
               <b>{user?.username || 'Admin'}</b>
               <small>Administrator</small>
             </div>
-            <button title="Sign out" className="icon-button" onClick={logout}>
+            <button title="Sign out" className="icon-button" onClick={() => logout()}>
               <LogOut size={17} />
             </button>
           </div>
@@ -145,7 +155,7 @@ function App() {
             <Menu size={20} />
           </button>
           <div className="breadcrumb">
-            Workspace <span>/</span> <b>Multi-Warehouse Inventory &amp; Advanced DBMS</b>
+            Workspace <span>/</span> <b>Multi-Warehouse Inventory Operations</b>
           </div>
           <div className="top-right">
             <span className="live">
@@ -232,7 +242,6 @@ function App() {
             <Route path="/transfers" element={<TransfersPage />} />
             <Route path="/optimization" element={<OptimizationPage />} />
             <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/db-insights" element={<DbInsightsPage />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
@@ -241,11 +250,15 @@ function App() {
   );
 }
 
-function Login({ onLogin }) {
+function Login({ onLogin, notice = '' }) {
   const [u, setU] = useState('admin');
   const [p, setP] = useState('InventoryOps123!');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (notice) setError(notice);
+  }, [notice]);
 
   async function submit(e) {
     e.preventDefault();
@@ -303,7 +316,10 @@ function Dashboard() {
     setError('');
     getSummary()
       .then((r) => setData(r.data))
-      .catch((e) => setError(e?.response?.data?.detail || e.message))
+      .catch((e) => {
+        if (e?.response?.status === 401) return;
+        setError(e?.response?.data?.detail || e.message || 'Failed to load dashboard data');
+      })
       .finally(() => setLoading(false));
   };
 
@@ -312,10 +328,30 @@ function Dashboard() {
   }, []);
 
   const cards = [
-    ['Products', data?.productCount ?? '—', `${data?.totalStockUnits ?? 0} total units`, Package],
-    ['Warehouses', data?.warehouseCount ?? '—', fmtCurrency(data?.totalInventoryValue), Warehouse],
-    ['Suppliers', data?.supplierCount ?? '—', `${data?.purchaseOrderCount ?? 0} POs · ${data?.salesOrderCount ?? 0} Sales`, Users],
-    ['Low stock alerts', data?.lowStockCount ?? '—', 'Exact $facet count', CircleAlert],
+    [
+      'Products',
+      loading ? '…' : (data?.productCount ?? 0),
+      `${data?.totalStockUnits ?? 0} total units`,
+      Package,
+    ],
+    [
+      'Warehouses',
+      loading ? '…' : (data?.warehouseCount ?? 0),
+      `${fmtCurrency(data?.totalInventoryValue)} total value`,
+      Warehouse,
+    ],
+    [
+      'Suppliers',
+      loading ? '…' : (data?.supplierCount ?? 0),
+      `${data?.purchaseOrderCount ?? 0} POs · ${data?.salesOrderCount ?? 0} Sales`,
+      Users,
+    ],
+    [
+      'Low stock alerts',
+      loading ? '…' : (data?.lowStockCount ?? 0),
+      'At or below reorder level',
+      CircleAlert,
+    ],
   ];
 
   return (
@@ -329,6 +365,12 @@ function Dashboard() {
           </button>
         }
       />
+      {error && (
+        <div className="error-box">
+          Unable to load dashboard metrics: {error}
+          <button onClick={() => setError('')}>×</button>
+        </div>
+      )}
       <div className="stats-grid">
         {cards.map(([label, value, foot, Icon], i) => (
           <div className="stat-card" key={label}>
@@ -351,10 +393,10 @@ function Dashboard() {
             </div>
             <span className="pill warning">{data?.lowStockCount ?? 0} Total</span>
           </div>
-          {error ? (
-            <Empty text="Unable to load dashboard. Check backend connection." />
-          ) : loading ? (
+          {loading ? (
             <Empty text="Loading dashboard metrics…" />
+          ) : error ? (
+            <Empty text="Could not load low-stock alerts. Try refreshing." />
           ) : data?.lowStockItems?.length ? (
             <Table
               headers={['Product', 'Warehouse', 'Qty', 'Reserved', 'Available', 'Reorder']}
@@ -376,11 +418,15 @@ function Dashboard() {
           <div className="panel-head">
             <div>
               <h3>Recent stock movements</h3>
-              <p>Append-only audit trail of inventory changes</p>
+              <p>Latest inventory changes across warehouses</p>
             </div>
             <Activity size={18} className="muted" />
           </div>
-          {data?.recentMovements?.length ? (
+          {loading ? (
+            <Empty text="Loading recent movements…" />
+          ) : error ? (
+            <Empty text="Could not load recent movements. Try refreshing." />
+          ) : data?.recentMovements?.length ? (
             <Table
               headers={['Product', 'Warehouse', 'Change', 'Reason', 'Ref']}
               rows={data.recentMovements.map((x) => [
@@ -396,17 +442,6 @@ function Dashboard() {
           ) : (
             <Empty text="Movement history will appear after sales, purchase receipts, or transfers." />
           )}
-        </div>
-      </div>
-
-      <div className="info-banner">
-        <Database size={19} />
-        <div>
-          <b>Database Insights Available</b>
-          <p>
-            Open <b>DB Insights</b> to view live MongoDB summary statistics, query execution status
-            (<code>explain(&quot;executionStats&quot;)</code>), and the collection &amp; index explorer.
-          </p>
         </div>
       </div>
     </>
@@ -518,7 +553,7 @@ function CrudPage({ title, subtitle, collection, fields, showAvailable = false }
         <div className="panel-head">
           <div>
             <h3>{title} records</h3>
-            <p>{rows.length} records in MongoDB</p>
+            <p>{rows.length} {rows.length === 1 ? 'record' : 'records'}</p>
           </div>
           <button className="secondary" onClick={load}>
             Refresh
@@ -596,13 +631,13 @@ function MovementsPage() {
     <>
       <PageHeading
         title="Stock Movements"
-        subtitle="Append-only audit trail of sales, purchase receipts, cancellations, and warehouse transfers"
+        subtitle="History of sales, purchase receipts, cancellations, and warehouse transfers"
       />
       <div className="panel">
         <div className="panel-head">
           <div>
             <h3>Movement history</h3>
-            <p>{rows.length} immutable audit records</p>
+            <p>{rows.length} {rows.length === 1 ? 'movement record' : 'movement records'}</p>
           </div>
           <button className="secondary" onClick={load}>
             Refresh

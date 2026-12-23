@@ -37,10 +37,6 @@ from .services.analytics import (
     get_value_by_category,
     get_warehouse_surplus,
 )
-from .services.insights import (
-    get_collections_overview,
-    run_index_performance_demo,
-)
 from .services.inventory import (
     cancel_purchase_order,
     create_purchase_order,
@@ -223,20 +219,6 @@ def optimization_suggestions(user=Depends(current_user)):
 
 
 # ---------------------------------------------------------------------------
-# Database Insights (Summary, Execution Status, Collection Explorer)
-# ---------------------------------------------------------------------------
-
-@app.get("/api/insights/collections")
-def insights_collections(user=Depends(current_user)):
-    return get_collections_overview()
-
-
-@app.get("/api/insights/explain")
-def insights_explain(user=Depends(current_user)):
-    return run_index_performance_demo()
-
-
-# ---------------------------------------------------------------------------
 # Domain Workflows: Sales Orders, Purchase Orders, Stock Transfers
 # ---------------------------------------------------------------------------
 
@@ -330,7 +312,7 @@ def create_document(collection: str, payload: dict, user=Depends(current_user)):
     except DuplicateKeyError:
         raise HTTPException(409, f"Duplicate unique key in {collection}")
     except WriteError as exc:
-        raise HTTPException(400, f"MongoDB schema validation failed: {exc}")
+        raise HTTPException(400, f"Data validation failed: {exc}")
 
 
 @app.put("/api/{collection}/{doc_id}")
@@ -371,7 +353,7 @@ def update_document(collection: str, doc_id: str, payload: dict, user=Depends(cu
     except DuplicateKeyError:
         raise HTTPException(409, f"Duplicate unique key in {collection}")
     except WriteError as exc:
-        raise HTTPException(400, f"MongoDB schema validation failed: {exc}")
+        raise HTTPException(400, f"Data validation failed: {exc}")
 
     return serialize(db[collection].find_one({"_id": oid}))
 

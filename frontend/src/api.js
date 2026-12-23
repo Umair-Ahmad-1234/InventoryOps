@@ -9,6 +9,20 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = error?.config?.url || '';
+    if (status === 401 && !url.includes('/auth/login')) {
+      localStorage.removeItem('inventoryops_token');
+      localStorage.removeItem('inventoryops_user');
+      window.dispatchEvent(new Event('inventoryops:unauthorized'));
+    }
+    return Promise.reject(error);
+  }
+);
+
 // Auth & Dashboard
 export const login = (username, password) => api.post('/auth/login', { username, password });
 export const getMe = () => api.get('/auth/me');
@@ -49,9 +63,5 @@ export const getLowStockReport = (params = {}) => api.get('/reports/low-stock', 
 
 // Stock Optimization
 export const getOptimizationSuggestions = () => api.get('/optimization/suggestions');
-
-// Database Insights
-export const getInsightsCollections = () => api.get('/insights/collections');
-export const getInsightsExplain = () => api.get('/insights/explain');
 
 export default api;

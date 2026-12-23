@@ -1,4 +1,4 @@
-def test_reports_optimization_and_simplified_insights(
+def test_reports_optimization_and_removed_insights(
     api_client, auth_headers, seed_base_entities
 ):
     # Setup stock:
@@ -29,6 +29,9 @@ def test_reports_optimization_and_simplified_insights(
     dash = api_client.get("/api/dashboard/summary", headers=auth_headers).json()
     assert dash["lowStockCount"] == 2
     assert dash["productCount"] == 2
+    assert dash["warehouseCount"] == 2
+    assert dash["supplierCount"] == 1
+    assert dash["totalStockUnits"] == 61
 
     # Stock by warehouse
     by_wh = api_client.get("/api/reports/stock-by-warehouse", headers=auth_headers).json()
@@ -51,7 +54,7 @@ def test_reports_optimization_and_simplified_insights(
     slow = api_client.get("/api/reports/slow-moving?days=90&maxUnitsSold=5", headers=auth_headers).json()
     assert any(r["productId"] == "TEST-P2" and r["velocityStatus"] == "no-sales" for r in slow["rows"])
 
-    # Monthly sales trends ($dateTrunc)
+    # Monthly sales trends
     monthly = api_client.get("/api/reports/monthly-sales", headers=auth_headers).json()
     assert any(r["month"] == "2026-10" and r["revenue"] == 10000.0 for r in monthly["rows"])
 
@@ -73,27 +76,13 @@ def test_reports_optimization_and_simplified_insights(
     assert opt["purchaseRecommendations"][0]["productId"] == "TEST-P2"
     assert opt["purchaseRecommendations"][0]["supplierId"] == "TEST-SUP1"
 
-    # Simplified Database Insights (Summary + Execution Status + Collection Explorer only)
-    cols_res = api_client.get("/api/insights/collections", headers=auth_headers)
-    assert cols_res.status_code == 200
-    cols = cols_res.json()
-    assert len(cols["collections"]) == 8
-    assert cols["summary"]["mode"] == "standalone"
-    assert cols["summary"]["status"] == "connected"
-    assert cols["summary"]["validatedCollections"] == 8
-    assert "replicaSet" not in cols
-
-    exp_res = api_client.get("/api/insights/explain", headers=auth_headers)
-    assert exp_res.status_code == 200
-    exp = exp_res.json()
-    assert exp["benchmarks"][0]["indexed"]["scanStage"] == "IXSCAN"
-    assert exp["benchmarks"][0]["nonIndexed"]["scanStage"] == "COLLSCAN"
-
-    # Removed demo endpoints must no longer be registered or accessible
+    # All DB Insights endpoints must no longer be registered or accessible
     from app.main import app
 
     registered_paths = {getattr(r, "path", "") for r in app.routes}
     for removed in (
+        "/api/insights/collections",
+        "/api/insights/explain",
         "/api/insights/aggregations",
         "/api/insights/validation-demo",
         "/api/insights/transaction-demo",
@@ -101,6 +90,8 @@ def test_reports_optimization_and_simplified_insights(
     ):
         assert removed not in registered_paths
 
+    assert api_client.get("/api/insights/collections", headers=auth_headers).status_code in (404, 405)
+    assert api_client.get("/api/insights/explain", headers=auth_headers).status_code in (404, 405)
     assert api_client.get("/api/insights/aggregations", headers=auth_headers).status_code in (404, 405)
     assert api_client.post("/api/insights/validation-demo", headers=auth_headers).status_code in (404, 405)
     assert api_client.post("/api/insights/transaction-demo", headers=auth_headers, json={"mode": "commit"}).status_code in (404, 405)

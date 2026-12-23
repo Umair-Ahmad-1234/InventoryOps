@@ -71,9 +71,9 @@ export function Modal({ title, onClose, children, wide = false }) {
 export function StatusPill({ status }) {
   const s = String(status || '').toLowerCase();
   let cls = 'info';
-  if (['completed', 'received', 'ok', 'ixscan', 'active', 'primary'].includes(s)) cls = 'success';
+  if (['completed', 'received', 'ok', 'active'].includes(s)) cls = 'success';
   else if (['partially_received', 'pending', 'ordered', 'medium', 'low-velocity'].includes(s)) cls = 'warning';
-  else if (['cancelled', 'critical', 'high', 'collscan', 'no-sales', 'rejected'].includes(s)) cls = 'danger';
+  else if (['cancelled', 'critical', 'high', 'no-sales', 'rejected'].includes(s)) cls = 'danger';
   return <span className={`pill ${cls}`}>{status}</span>;
 }
 

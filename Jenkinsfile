@@ -8,6 +8,11 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
     }
 
+    triggers {
+        githubPush()
+        pollSCM('H/2 * * * *')
+    }
+
     parameters {
         string(
             name: 'BACKEND_IMAGE_NAME',

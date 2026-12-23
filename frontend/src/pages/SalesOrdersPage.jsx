@@ -135,16 +135,16 @@ export default function SalesOrdersPage() {
     <>
       <PageHeading
         title="Sales Orders"
-        subtitle="Record sales with live availability checks, guarded stock deduction, and movement audit logs"
+        subtitle="Create sales orders, automatically deduct available stock, and track fulfillment"
       />
 
       <div className="panel">
         <div className="panel-head">
           <div>
             <h3>Create sales order</h3>
-            <p>All items are validated against Available Stock (Quantity − Reserved) before stock deduction</p>
+            <p>All items are checked against Available Stock (Quantity − Reserved) before creating the order</p>
           </div>
-          <span className="pill info">Stock Guarded</span>
+          <span className="pill info">Live Availability</span>
         </div>
 
         <form onSubmit={submitOrder} className="stack">
