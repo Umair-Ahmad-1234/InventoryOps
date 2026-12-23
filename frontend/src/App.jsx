@@ -358,7 +358,7 @@ function Dashboard() {
     <>
       <PageHeading
         title="Dashboard"
-        subtitle="Real-time overview of multi-warehouse inventory operations"
+        subtitle="Real-time overview of multi-warehouse inventory operations · Cloud K3s Edition"
         action={
           <button className="secondary" onClick={load}>
             Refresh

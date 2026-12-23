@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: inventoryops
+  labels:
+    app: inventoryops-mongodb
+spec:
+  type: ClusterIP
+  selector:
+    app: inventoryops-mongodb
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: 27017
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: inventoryops
+  labels:
+    app: inventoryops-backend
+spec:
+  type: ClusterIP
+  selector:
+    app: inventoryops-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventoryops-frontend
+  namespace: inventoryops
+  labels:
+    app: inventoryops-frontend
+spec:
+  type: NodePort
+  selector:
+    app: inventoryops-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      nodePort: 30080

@@ -1,0 +1,11 @@
+[Unit]
+Description=Poll Docker Hub every 60s for InventoryOps image updates
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=inventoryops-deploy.service
+
+[Install]
+WantedBy=timers.target

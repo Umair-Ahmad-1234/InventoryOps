@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventoryops-config
+  namespace: inventoryops
+data:
+  APP_NAME: "InventoryOps"
+  MONGO_DB_NAME: "inventoryops_db"
+  JWT_EXPIRE_MINUTES: "720"
+  ADMIN_USERNAME: "admin"

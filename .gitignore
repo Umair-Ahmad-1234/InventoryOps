@@ -11,6 +11,9 @@ frontend/dist/
 .env
 .env.*
 !.env.example
+k8s/secrets.yaml
+*.pem
+*.key
 
 # Editors
 .vscode/

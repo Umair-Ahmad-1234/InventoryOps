@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventoryops-frontend
+  namespace: inventoryops
+  labels:
+    app: inventoryops-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventoryops-frontend
+  template:
+    metadata:
+      labels:
+        app: inventoryops-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: umairahmad1248/inventoryops-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

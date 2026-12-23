@@ -1,0 +1,13 @@
+[Unit]
+Description=InventoryOps Pull-Based CD Agent (Docker Hub -> K3s)
+Wants=network-online.target k3s.service
+After=network-online.target k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/inventoryops-deploy.sh
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+Environment=NAMESPACE=inventoryops
+Environment=DOCKERHUB_USER=umairahmad1248
+StandardOutput=journal
+StandardError=journal
