@@ -111,7 +111,7 @@ function App() {
             <Boxes size={22} />
           </span>
           <span>
-            Inventory<span className="brand-accent">Ops</span>
+            Inventory<span className="brand-accent">Ops 5</span>
           </span>
           <button className="mobile-close" onClick={() => setMobile(false)}>
             <X />
