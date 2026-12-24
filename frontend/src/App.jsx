@@ -43,7 +43,7 @@ const NUMERIC_FIELDS = [
 ];
 
 const nav = [
-  { to: '/', label: 'DASHBOARD', icon: LayoutDashboard },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/products', label: 'Products', icon: Package },
   { to: '/warehouses', label: 'Warehouses', icon: Warehouse },
   { to: '/suppliers', label: 'Suppliers', icon: Users },
